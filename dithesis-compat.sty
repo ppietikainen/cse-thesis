@@ -152,11 +152,11 @@
 % default for hang is \hspace{1em} (our value), and title-format moved to
 % the heading template. The old interfaces stay available as *-v1, which
 % is how the new kernel is recognised.
-% Known difference: with the 2026-11 kernel, headings at the top of a page
-% (chapters, front matter) and everything below them sit 5pt lower, so some
-% pages break differently. The template now adds \topskip around
-% after-penalty-vspace; simply setting it to \topskip made more pages
-% differ, not fewer. Left as is: a few points are not worth the extra code.
+% The 2026-11 heading template also reads after-penalty-vspace differently:
+% if set, the heading baseline sits at that value plus \baselineskip from
+% the top of the page, so chapter headings landed 5pt lower than before.
+% \maxdimen means "not set": the heading sits on top of the page as with
+% the 2026-06 kernel (latex3/tagging-project#1623).
 % DROP WHEN: the template requires the 2026-11 kernel. Then keep only the
 % first branch.
 \newcommand\dithesis@IfNewHeadformatTF[2]{%
@@ -165,7 +165,10 @@
 \newcommand*\dithesis@chapterheadformat{%
   \dithesis@IfNewHeadformatTF
     {\DeclareInstance{headformat}{chapter}{hang}{}%
-     \EditInstance{heading}{chapter}{title-format = \MakeUppercase{##1}\par}}%
+     \EditInstance{heading}{chapter}{%
+       , title-format         = \MakeUppercase{##1}\par
+       , after-penalty-vspace = \maxdimen
+     }}%
     {\DeclareInstance{headformat}{chapter}{hang}{%
        , number-title-sep = 1em
        , title-format     = \MakeUppercase{##1}
