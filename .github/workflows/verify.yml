@@ -32,7 +32,9 @@ jobs:
             # Move the pin only when Overleaf moves.
             TEXIMAGE=registry.gitlab.com/islandoftex/images/texlive:TL2026-2026-09-27-full
             echo "TEXIMAGE=$TEXIMAGE" >> "$GITHUB_ENV"
-            echo "RUN=docker run --rm -v $GITHUB_WORKSPACE:/w -w /w $TEXIMAGE" >> "$GITHUB_ENV"
+            # Run as the runner's user so later steps can read the output;
+            # HOME=/tmp gives LuaTeX a writable font cache.
+            echo "RUN=docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -v $GITHUB_WORKSPACE:/w -w /w $TEXIMAGE" >> "$GITHUB_ENV"
             echo "COMPILER=lualatex" >> "$GITHUB_ENV"
             echo "PDF_FLAVORS=4 ua2" >> "$GITHUB_ENV"
           else
@@ -101,10 +103,14 @@ jobs:
           # up in qpdf --list-attachments, so look for any file specification.
           # LuaTeX compresses objects into object streams; qpdf decodes them.
           sudo apt-get update -qq && sudo apt-get install -y -qq qpdf > /dev/null
-          n=$(qpdf --json --json-key=qpdf main.pdf | grep -c '"/Type": "/Filespec"' || true)
+          # qpdf exits 3 on warnings (e.g. a figure's duplicated key); any
+          # other failure, such as an unreadable file, must fail the step.
+          qpdf --json --json-key=qpdf main.pdf > objects.json || [ $? -eq 3 ]
+          test -s objects.json
+          n=$(grep -c '"/Type": "/Filespec"' objects.json || true)
           if [ "$n" -ne 0 ]; then
             echo "::error::$n attached or associated files: Muuntaja would refuse this PDF"
-            qpdf --json --json-key=qpdf main.pdf | grep -E '"/(UF|F)": "u:' | sort | uniq -c | head
+            grep -E '"/(UF|F)": "u:' objects.json | sort | uniq -c | head
             exit 1
           fi
           echo "OK: no attached files"
@@ -117,6 +123,7 @@ jobs:
           # positions instead of characters (Phi as U+0008), which veraPDF
           # does not catch. Fail on control characters in any /ActualText.
           qpdf --qdf --object-streams=disable main.pdf uncompressed.pdf || [ $? -eq 3 ]
+          test -s uncompressed.pdf
           python3 - <<'PY'
           import re, sys
           data = open("uncompressed.pdf", "rb").read()
