@@ -67,9 +67,13 @@
     Compiler > LuaLaTeX and TeX Live version > 2026.\MessageBreak
     Elsewhere, use lualatex with an updated TeX Live\MessageBreak
     (tlmgr update --all)}%
+  % The stamp is kept out of tagging: otherwise its paragraphs land inside
+  % whatever structure is open on the page, about 15 tagpdf warnings a page.
   \AddToHook{shipout/background}{%
+    \tagstop
     \put(0pt,-0.8cm){\dithesis@previewstamp{t}}%
-    \put(0pt,-\dimexpr\paperheight-0.8cm\relax){\dithesis@previewstamp{b}}}%
+    \put(0pt,-\dimexpr\paperheight-0.8cm\relax){\dithesis@previewstamp{b}}%
+    \tagstart}%
   % Without heading templates the TOC title sets no anchor of its own, so
   % the TOC's own entry would pick up whatever anchor came last.
   \dithesis@IfTemplateHeadingsTF{}{\gdef\dithesis@tocanchor{\phantomsection}}%
