@@ -1,0 +1,14 @@
+# Versions on texlive/texlive:latest whose output has been checked page by
+# page against the pinned build (see early-warning.yml). When the early-warning
+# run reports a newer version: build both, compare the PDFs page by page, fix
+# dithesis-compat.sty if needed, then paste the run summary's new lines here.
+#
+# name                              date        version
+kernel                              2026-11-01
+latex-lab-testphase-sec-template    2026-10-27  v0.9y
+latex-lab-testphase-sec             2026-10-17  v0.84s
+latex-lab-testphase-toc             2026-08-12  v0.85i
+latex-lab-testphase-title           2026-10-11  v0.85i
+latex-lab-testphase-template        2026-10-15  v0.6i
+tagpdf                              2026-11-15  v1.0j
+luamml                              2026-10-30  v0.9.3

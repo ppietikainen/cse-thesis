@@ -6,6 +6,12 @@ name: Early warning (latest TeX Live)
 # checks what students get today: a failure here is a heads-up, not a broken
 # template. The heading code in latex-lab is still in testphase and changes
 # between kernel releases (e.g. headformat keys between 2026-06 and 2026-11).
+#
+# Two kinds of failure:
+#  - devel does not compile: the compile steps fail, errors in the summary.
+#  - it compiles, but the kernel or a layout-relevant package is newer than
+#    the versions in .github/reviewed-latex.txt: time for a page-by-page
+#    comparison with the pinned build, then update that file.
 
 on:
   push:
@@ -48,18 +54,23 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Compile (1st pass)
+        id: pass1
         run: lualatex -halt-on-error main.tex
 
       - name: Run biber
+        id: biber
         run: biber --validate-datamodel main
 
       - name: Compile (2nd pass)
+        id: pass2
         run: lualatex -halt-on-error main.tex
 
       - name: Compile (3rd pass)
+        id: pass3
         run: lualatex -halt-on-error main.tex
 
       - name: Check that the build is not a preview
+        id: preview
         run: |
           # A newer kernel should never fall back to the pre-2026-06 code.
           if grep -q 'Package dithesis Warning: PREVIEW' main.log; then
@@ -67,8 +78,48 @@ jobs:
             exit 1
           fi
 
+      - name: Compare versions with the reviewed ones
+        # Also after a failed build: a new version is often the reason.
+        if: always()
+        run: |
+          # Fails when the kernel or a package that affects the layout is newer
+          # than the version listed in .github/reviewed-latex.txt: the build
+          # may still work, but the pages need a look before Overleaf moves.
+          [ -f main.log ] || { echo "no main.log"; exit 1; }
+          changed=0
+          new=$(mktemp)
+          while read -r name date version; do
+            case "$name" in ''|'#'*) continue ;; esac
+            if [ "$name" = kernel ]; then
+              have=$(sed -n 's/^LaTeX2e <\([^>]*\)>.*/\1/p' main.log | head -1)
+            else
+              have=$(awk -v n="$name" '$1 == "Package:" && $2 == n { print $3, $4; exit }' main.log)
+            fi
+            want=$(echo $date $version)
+            printf '%-35s %s\n' "$name" "${have:-(not loaded)}" >> "$new"
+            if [ "$have" != "$want" ]; then
+              echo "::error::$name is now ${have:-not loaded} (reviewed: $want)"
+              changed=1
+            fi
+          done < .github/reviewed-latex.txt
+          if [ $changed -eq 1 ]; then
+            {
+              echo "### New LaTeX versions: compare the PDF page by page"
+              echo "Then update .github/reviewed-latex.txt to:"
+              echo '```'
+              cat "$new"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All versions as reviewed."
+
       - name: Show LaTeX errors
-        if: failure()
+        # Only for build failures, not for a version change alone.
+        if: >-
+          failure() && (steps.pass1.outcome == 'failure' ||
+          steps.biber.outcome == 'failure' || steps.pass2.outcome == 'failure' ||
+          steps.pass3.outcome == 'failure' || steps.preview.outcome == 'failure')
         run: |
           echo "::warning::devel does not build with the latest TeX Live; see the run summary"
           {
