@@ -20,11 +20,21 @@
   \fi
 }
 
-% Called by dithesis.sty at \begin{document}.
+% Called by dithesis.sty at \begin{document}. The warning marks section A as
+% the less-tested path, so the first answer to problems seen there is "get the
+% 2026-06 kernel". TeX Live 2026 as released has an older kernel; Overleaf's
+% TL2026 image and an updated installation have the 2026-06 one. CI fails if
+% the warning appears.
 \newcommand*\dithesis@setupheadings{%
   \dithesis@IfTemplateHeadingsTF
     {\dithesis@headinginstances}%
-    {\dithesis@legacyheadings}%
+    {\PackageWarningNoLine{dithesis}{%
+       Using the compatibility path for headings, as this\MessageBreak
+       LaTeX kernel is older than 2026-06. The template is\MessageBreak
+       tested with the 2026-06 kernel. On Overleaf, select\MessageBreak
+       Menu > Settings > TeX Live version > 2026. Elsewhere,\MessageBreak
+       update TeX Live (tlmgr update --all)}%
+     \dithesis@legacyheadings}%
 }
 
 %% ---------------------------------------------------------------------------

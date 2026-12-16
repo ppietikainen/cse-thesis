@@ -18,11 +18,16 @@
 \LoadClass[12pt,a4paper]{report}
 
 % --- Core packages only (minimal set) ---
-% inputenc/fontenc are pdflatex-isms; lualatex uses fontspec for encoding
+% LuaLaTeX only. The PDF/A-4 + PDF/UA-2 output (PDF 2.0, tagging, MathML
+% through luamml, OpenType math) does not work properly under pdfLaTeX or
+% XeLaTeX, so stop with a clear message instead of producing a worse PDF.
 \usepackage{iftex}
-\ifPDFTeX
-  \usepackage[utf8]{inputenc}
-  \usepackage[T1]{fontenc}
+\ifLuaTeX\else
+  \ClassError{dithesis}{This template must be compiled with LuaLaTeX.%
+    \MessageBreak On Overleaf: Menu > Settings > Compiler > LuaLaTeX.%
+    \MessageBreak Locally: lualatex main, or latexmk main}{%
+    The latexmkrc in the template selects LuaLaTeX for latexmk.}
+  \expandafter\endinput
 \fi
 \usepackage{etoolbox}
 \usepackage{ifthen}

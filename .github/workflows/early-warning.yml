@@ -1,0 +1,89 @@
+name: Early warning (latest TeX Live)
+
+# Builds devel with the newest TeX Live (texlive/texlive:latest, updated
+# continuously from CTAN), to see what the next LaTeX kernel will break before
+# Overleaf picks it up. This is separate from "Verify PDF compatibility", which
+# checks what students get today: a failure here is a heads-up, not a broken
+# template. The heading code in latex-lab is still in testphase and changes
+# between kernel releases (e.g. headformat keys between 2026-06 and 2026-11).
+
+on:
+  push:
+    branches:
+      - devel
+  schedule:
+    # Weekly, Monday 05:17 UTC. Scheduled runs use the workflow file on the
+    # default branch, so this only fires once the file is on main.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  latest_texlive:
+    runs-on: ubuntu-latest
+    container: docker.io/texlive/texlive:latest
+    # On pushes a failure is only reported (annotation and run summary) and the
+    # commit stays green; devel is judged by "Verify PDF compatibility". The
+    # weekly and manual runs go red, so the scheduled one sends a notification.
+    continue-on-error: ${{ github.event_name == 'push' }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          # Scheduled and manual runs build devel; pushes build what was pushed.
+          ref: ${{ github.event_name == 'push' && github.ref || 'devel' }}
+
+      - name: Record versions
+        run: |
+          printf '\\typeout{KERNEL \\fmtversion}\\stop\n' > kernel.tex
+          lualatex -interaction=batchmode kernel.tex > /dev/null || true
+          {
+            echo "### TeX Live in texlive/texlive:latest"
+            echo '```'
+            tlmgr --version | tail -1
+            grep -m1 '^LaTeX2e <' kernel.log
+            # Date and version of latex-lab's heading templates.
+            grep -m2 'def\\ltlabsecII' \
+              "$(kpsewhich latex-lab-testphase-sec-template.sty)" || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Compile (1st pass)
+        run: lualatex -halt-on-error main.tex
+
+      - name: Run biber
+        run: biber --validate-datamodel main
+
+      - name: Compile (2nd pass)
+        run: lualatex -halt-on-error main.tex
+
+      - name: Compile (3rd pass)
+        run: lualatex -halt-on-error main.tex
+
+      - name: Check for the compatibility path
+        run: |
+          # A newer kernel should never fall back to the pre-2026-06 code.
+          if grep -q 'compatibility path for headings' main.log; then
+            echo "::error::dithesis used the compatibility path on the latest kernel"
+            exit 1
+          fi
+
+      - name: Show LaTeX errors
+        if: failure()
+        run: |
+          echo "::warning::devel does not build with the latest TeX Live; see the run summary"
+          {
+            echo "### devel fails with the latest TeX Live"
+            echo '```'
+            [ -f main.log ] && grep -n -A6 '^!' main.log | head -40 || echo "(no main.log)"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload PDF and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-texlive
+          path: |
+            main.pdf
+            main.log
+          if-no-files-found: ignore

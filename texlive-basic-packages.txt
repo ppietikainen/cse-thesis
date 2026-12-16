@@ -50,6 +50,8 @@ greek-fontenc
 # LuaLaTeX support (needed for devel branch / PDF/UA-2 compilation)
 fontspec              # Font selection for LuaLaTeX/XeLaTeX; loaded automatically by newtxtext under lualatex
 luaotfload            # OpenType font loader for LuaTeX; runtime dependency of fontspec
-lualatex-math         # Fixes math-mode behaviour differences between pdflatex and lualatex (newtxmath compatibility)
+lualatex-math         # LuaTeX math fixes; loaded by unicode-math
 luamml                # LuaLaTeX MathML generation; required by DocumentMetadata tagging-setup=mathml-SE
+unicode-math          # OpenType math under LuaLaTeX; luamml takes math text from it (see dithesis.sty)
+tex-gyre-math         # TeX Gyre Termes Math, the template's math font under LuaLaTeX
 # hyperxmp is disabled by pdfmanagement (incompatible); XMP handled internally by pdfmanagement

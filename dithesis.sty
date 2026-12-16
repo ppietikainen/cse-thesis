@@ -6,7 +6,16 @@
 % Kernel- and package-version workarounds live in one place so they can be
 % dropped as upstream catches up. Most of it takes effect at \begin{document}.
 \RequirePackage{dithesis-compat}
-\usepackage{newtxtext, newtxmath}
+\usepackage{newtxtext}
+% Math: an OpenType math font through unicode-math. With tagging, luamml takes
+% the text behind each math symbol (MathML, ActualText) from the font; with the
+% 8-bit newtxmath fonts it wrote font positions instead of characters for
+% upright Greek (Phi as U+0008, Delta as U+0001), so screen readers got
+% nothing. TeX Gyre Termes Math matches the Times-like text. Bold symbols:
+% \symbfit (bold italic, e.g. vectors) and \symbf; \boldsymbol and bm do not
+% work with unicode-math.
+\usepackage{unicode-math}
+\setmathfont{texgyretermes-math.otf}
 \usepackage[english,finnish]{babel}
 \usepackage[english=nohyphenation,finnish=nohyphenation]{hyphsubst}
 
@@ -128,10 +137,8 @@
 %
 % Copyright symbol for the PDF metadata (dc:rights). The XMP value is written
 % as plain Unicode by detokenising, so \textcopyright would leak through as the
-% literal string "\textcopyright". A literal U+00A9 works under Unicode engines
-% (LuaTeX/XeTeX); under pdfTeX it is an active inputenc character that does not
-% survive into the metadata, so fall back to "(C)" there.
-\newcommand{\copyrightsymbolmeta}{\ifPDFTeX(C)\else©\fi}
+% literal string "\textcopyright". A literal U+00A9 works under LuaTeX.
+\newcommand{\copyrightsymbolmeta}{©}
 \newcommand{\copyrightmetastring}{Copyright \copyrightsymbolmeta\ \number\year\ \getauthorslist.}
 \newcommand{\copyrightstring}{Copyright \textcopyright~\number\year\ \getauthorslist.}
 \newcommand{\allrightsreservedeng}{All rights reserved.}

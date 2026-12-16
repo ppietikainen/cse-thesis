@@ -16,20 +16,34 @@
 % 2023-06-15: Example of a CC-BY figure added with reference in the footnotes (TTo)
 % 2025-08-18: Major refactoring of the template (PPi)
 % 2026-06-10: Output PDF/A-4f and UA-2 (requires LuaTeX & TexLive 2025 or newer)
+% 2026-12-16: PDF/A-4 + UA-2 without attachments, also for Laturi + Muuntaja;
+%             warning on a LaTeX kernel older than 2026-06 (PPi)
 
 \DocumentMetadata{
   lang        = en, % Main language of the thesis; must match \documentclass.
                     % \DocumentMetadata runs before \documentclass, so it
                     % cannot pick this up on its own and warns if it is unset.
-  % Output PDF/A-4f and UA-2
-  pdfversion  = 2.0,
-  pdfstandard = {UA-2,A-4f}, %or A-4f or A-4
-  tagging = on,  %on, off, draft (off might speed up latexing) after 6/2025
-  tagging-setup= {math/setup=mathml-SE} %mathml-SE (adds MathML structure elements), mathml-AF (attach MathML associated files) or tex-AF (attach the TEX sources). See tagpdf package for more details
-  % Alternatively A-2b
-  %pdfversion = 1.7,
-  %pdfstandard = {A-2b},
-  %tagging = on,  %on, off, draft (off might speed up latexing) after 6/2025
+  %
+  % PDF OUTPUT: PDF/A-4 and PDF/UA-2, tagged, so screen readers can follow
+  % the structure and read formulas as MathML. The same PDF works for both
+  % Wihi and Laturi + Muuntaja: Muuntaja converts it to PDF/A-1b and keeps
+  % the tags.
+  pdfversion    = 2.0,
+  pdfstandard   = {UA-2,A-4},
+  tagging       = on,
+  tagging-setup = {math/setup=mathml-SE, attach-css=false},
+  %
+  % Notes:
+  % - Muuntaja refuses PDFs with attached files, so nothing is attached:
+  %   plain A-4 (A-4f always attaches at least a placeholder file),
+  %   attach-css=false (no CSS helper files; tagpdf before 1.0j, as on
+  %   Overleaf's TeX Live 2026, embeds them even under plain A-4, which
+  %   breaks A-4 and Muuntaja), and mathml-SE, which puts the
+  %   MathML for formulas in the tag structure. mathml-AF and tex-AF would
+  %   attach each formula's MathML or TeX source as a file; they need A-4f
+  %   and do not go through Muuntaja.
+  % - tagging = draft compiles faster while writing, but the PDF is not
+  %   valid PDF/UA. Set it back to on for the final version.
 }
 
 %

@@ -25,14 +25,27 @@ jobs:
           # fall back to GITHUB_REF suffix for push events.
           BRANCH="${GITHUB_HEAD_REF:-${GITHUB_REF##*/}}"
           if [ "$BRANCH" = "devel" ]; then
+            # devel compiles in a dated TeX Live snapshot with the 2026-06
+            # kernel, matching Overleaf's TeX Live 2026. A current TL2026
+            # install already has a newer kernel (latex-lab's heading keys
+            # changed in 2026-11); that is what early-warning.yml watches.
+            # Move the pin only when Overleaf moves.
+            TEXIMAGE=registry.gitlab.com/islandoftex/images/texlive:TL2026-2026-09-27-full
+            echo "TEXIMAGE=$TEXIMAGE" >> "$GITHUB_ENV"
+            echo "RUN=docker run --rm -v $GITHUB_WORKSPACE:/w -w /w $TEXIMAGE" >> "$GITHUB_ENV"
             echo "COMPILER=lualatex" >> "$GITHUB_ENV"
-            echo "PDF_FLAVORS=4f ua2" >> "$GITHUB_ENV"
+            echo "PDF_FLAVORS=4 ua2" >> "$GITHUB_ENV"
           else
             echo "COMPILER=pdflatex" >> "$GITHUB_ENV"
             echo "PDF_FLAVORS=1b" >> "$GITHUB_ENV"
           fi
 
+      - name: Pull TeX Live snapshot
+        if: env.TEXIMAGE != ''
+        run: docker pull --quiet "$TEXIMAGE"
+
       - name: Install TexLive and dependencies
+        if: env.TEXIMAGE == ''
         uses: zauguin/install-texlive@v4
         with:
           package_file: texlive-basic-packages.txt
@@ -44,26 +57,87 @@ jobs:
           texlive_version: 2026
 
       - name: Compile LaTeX document (1st pass)
-        run: $COMPILER -halt-on-error main.tex
+        run: $RUN $COMPILER -halt-on-error main.tex
 
       - name: Run bibliography tool
         run: |
           case "${GITHUB_REF##*/}" in
             legacy)
               echo "Running bibtex..."
-              bibtex main
+              $RUN bibtex main
               ;;
             *)
               echo "Running biber..."
-              biber --validate-datamodel main
+              $RUN biber --validate-datamodel main
               ;;
           esac
 
       - name: Compile LaTeX document (2nd pass)
-        run: $COMPILER -halt-on-error main.tex
+        run: $RUN $COMPILER -halt-on-error main.tex
 
       - name: Compile LaTeX document (3rd pass)
-        run: $COMPILER -halt-on-error main.tex
+        run: $RUN $COMPILER -halt-on-error main.tex
+
+      - name: Check for the compatibility path
+        if: env.COMPILER == 'lualatex'
+        run: |
+          # The template is tested with the 2026-06 kernel. TeX Live 2026 as
+          # released has an older one; the installed TL2026 must include the
+          # later updates (as Overleaf's does). The warning means it did not,
+          # or the kernel feature test in dithesis-compat.sty failed.
+          if grep -q 'compatibility path for headings' main.log; then
+            echo "::error::dithesis used the compatibility path: kernel older than 2026-06?"
+            exit 1
+          fi
+
+      - name: Check for attached files
+        if: env.COMPILER == 'lualatex'
+        run: |
+          # The same PDF must also go through Laturi's converter (Muuntaja,
+          # pdfaPilot to PDF/A-1b), which keeps tags but refuses PDFs with
+          # attached files. LaTeX attaches files with A-4f (placeholder),
+          # mathml-AF and tex-AF, CSS unless attach-css=false, and formula
+          # TeX sources by default in PDF 1.7. Associated files do not show
+          # up in qpdf --list-attachments, so look for any file specification.
+          # LuaTeX compresses objects into object streams; qpdf decodes them.
+          sudo apt-get update -qq && sudo apt-get install -y -qq qpdf > /dev/null
+          n=$(qpdf --json --json-key=qpdf main.pdf | grep -c '"/Type": "/Filespec"' || true)
+          if [ "$n" -ne 0 ]; then
+            echo "::error::$n attached or associated files: Muuntaja would refuse this PDF"
+            qpdf --json --json-key=qpdf main.pdf | grep -E '"/(UF|F)": "u:' | sort | uniq -c | head
+            exit 1
+          fi
+          echo "OK: no attached files"
+
+      - name: Check the text behind symbols
+        if: env.COMPILER == 'lualatex'
+        run: |
+          # Screen readers and copy-paste use /ActualText where it is set;
+          # luamml sets it for math. With 8-bit math fonts it wrote font
+          # positions instead of characters (Phi as U+0008), which veraPDF
+          # does not catch. Fail on control characters in any /ActualText.
+          qpdf --qdf --object-streams=disable main.pdf uncompressed.pdf || [ $? -eq 3 ]
+          python3 - <<'PY'
+          import re, sys
+          data = open("uncompressed.pdf", "rb").read()
+          bad = []
+          for m in re.finditer(rb"/ActualText\s*<([0-9A-Fa-f\s]*)>", data):
+              h = re.sub(rb"\s", b"", m.group(1)).decode()
+              if h.lower().startswith("feff"):
+                  text = bytes.fromhex(h[4:]).decode("utf-16-be", "replace")
+              else:
+                  text = bytes.fromhex(h).decode("latin-1")
+              if any(ord(c) < 0x20 for c in text):
+                  bad.append(text)
+          for m in re.finditer(rb"/ActualText\s*\(((?:\\.|[^\\)])*)\)", data):
+              if re.search(rb"[\x00-\x1f]|\\0[0-3][0-7]", m.group(1)):
+                  bad.append(m.group(1).decode("latin-1"))
+          if bad:
+              print(f"::error::{len(bad)} /ActualText with control characters: "
+                    + ", ".join(repr(b) for b in bad[:10]))
+              sys.exit(1)
+          print("OK: no control characters in /ActualText")
+          PY
 
       - name: Verify PDF
         run: |
