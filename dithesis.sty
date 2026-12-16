@@ -13,9 +13,15 @@
 % upright Greek (Phi as U+0008, Delta as U+0001), so screen readers got
 % nothing. TeX Gyre Termes Math matches the Times-like text. Bold symbols:
 % \symbfit (bold italic, e.g. vectors) and \symbf; \boldsymbol and bm do not
-% work with unicode-math.
-\usepackage{unicode-math}
-\setmathfont{texgyretermes-math.otf}
+% work with unicode-math. pdfTeX (preview mode only) cannot load unicode-math
+% and falls back to newtxmath, with \symbfit mapped to \boldsymbol.
+\ifLuaTeX
+  \usepackage{unicode-math}
+  \setmathfont{texgyretermes-math.otf}
+\else
+  \usepackage{newtxmath}
+  \providecommand\symbfit{\boldsymbol}
+\fi
 \usepackage[english,finnish]{babel}
 \usepackage[english=nohyphenation,finnish=nohyphenation]{hyphsubst}
 
@@ -137,8 +143,9 @@
 %
 % Copyright symbol for the PDF metadata (dc:rights). The XMP value is written
 % as plain Unicode by detokenising, so \textcopyright would leak through as the
-% literal string "\textcopyright". A literal U+00A9 works under LuaTeX.
-\newcommand{\copyrightsymbolmeta}{©}
+% literal string "\textcopyright". A literal U+00A9 works under LuaTeX; under
+% pdfTeX (preview mode) it is an active character, so fall back to "(C)".
+\newcommand{\copyrightsymbolmeta}{\ifLuaTeX©\else(C)\fi}
 \newcommand{\copyrightmetastring}{Copyright \copyrightsymbolmeta\ \number\year\ \getauthorslist.}
 \newcommand{\copyrightstring}{Copyright \textcopyright~\number\year\ \getauthorslist.}
 \newcommand{\allrightsreservedeng}{All rights reserved.}

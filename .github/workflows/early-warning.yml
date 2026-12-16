@@ -59,11 +59,11 @@ jobs:
       - name: Compile (3rd pass)
         run: lualatex -halt-on-error main.tex
 
-      - name: Check for the compatibility path
+      - name: Check that the build is not a preview
         run: |
           # A newer kernel should never fall back to the pre-2026-06 code.
-          if grep -q 'compatibility path for headings' main.log; then
-            echo "::error::dithesis used the compatibility path on the latest kernel"
+          if grep -q 'Package dithesis Warning: PREVIEW' main.log; then
+            echo "::error::dithesis is in preview mode on the latest kernel"
             exit 1
           fi
 

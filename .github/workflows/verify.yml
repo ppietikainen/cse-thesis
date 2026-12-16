@@ -80,15 +80,15 @@ jobs:
       - name: Compile LaTeX document (3rd pass)
         run: $RUN $COMPILER -halt-on-error main.tex
 
-      - name: Check for the compatibility path
+      - name: Check that the build is not a preview
         if: env.COMPILER == 'lualatex'
         run: |
           # The template is tested with the 2026-06 kernel. TeX Live 2026 as
           # released has an older one; the installed TL2026 must include the
           # later updates (as Overleaf's does). The warning means it did not,
           # or the kernel feature test in dithesis-compat.sty failed.
-          if grep -q 'compatibility path for headings' main.log; then
-            echo "::error::dithesis used the compatibility path: kernel older than 2026-06?"
+          if grep -q 'Package dithesis Warning: PREVIEW' main.log; then
+            echo "::error::dithesis is in preview mode: kernel older than 2026-06 or not LuaLaTeX?"
             exit 1
           fi
 

@@ -4,9 +4,8 @@
 % only code that exists because of a particular kernel or package version
 % belongs here.
 %
-% Section A is for kernels without latex-lab's heading templates (before
-% 2026-06). Section B is for gaps in current packages, independent of the
-% kernel version.
+% Section A is preview mode for unsupported setups. Section B is for gaps in
+% current packages, independent of the kernel version.
 \ProvidesPackage{dithesis-compat}
 
 % True when latex-lab builds headings from `heading' template instances
@@ -20,63 +19,65 @@
   \fi
 }
 
-% Called by dithesis.sty at \begin{document}. The warning marks section A as
-% the less-tested path, so the first answer to problems seen there is "get the
-% 2026-06 kernel". TeX Live 2026 as released has an older kernel; Overleaf's
-% TL2026 image and an updated installation have the 2026-06 one. CI fails if
-% the warning appears.
+%% ---------------------------------------------------------------------------
+%% A. Preview mode.
+%% The template supports one setup: LuaLaTeX with the 2026-06 kernel or newer
+%% (Overleaf: compiler LuaLaTeX, TeX Live 2026). Anything else, such as
+%% pdfLaTeX in an in-browser previewer or TeX Live 2025, still compiles so the
+%% text can be previewed, but every page is stamped as a preview and the log
+%% says why. Layout and PDF/A/UA claims are not right there: under pdfLaTeX
+%% the fonts break lines differently, and on old kernels the headings are
+%% report's defaults. CI fails if the preview warning appears.
+%% ---------------------------------------------------------------------------
+
+\newcommand*\dithesis@previewreasons{}
+\newcommand*\dithesis@addpreviewreason[1]{%
+  \ifx\dithesis@previewreasons\@empty
+    \gdef\dithesis@previewreasons{#1}%
+  \else
+    \g@addto@macro\dithesis@previewreasons{; #1}%
+  \fi
+}
+
+% Called by dithesis.sty at \begin{document}.
 \newcommand*\dithesis@setupheadings{%
   \dithesis@IfTemplateHeadingsTF
     {\dithesis@headinginstances}%
-    {\PackageWarningNoLine{dithesis}{%
-       Using the compatibility path for headings, as this\MessageBreak
-       LaTeX kernel is older than 2026-06. The template is\MessageBreak
-       tested with the 2026-06 kernel. On Overleaf, select\MessageBreak
-       Menu > Settings > TeX Live version > 2026. Elsewhere,\MessageBreak
-       update TeX Live (tlmgr update --all)}%
-     \dithesis@legacyheadings}%
+    {\dithesis@addpreviewreason{LaTeX kernel older than 2026-06}}%
+  \ifLuaTeX\else
+    \dithesis@addpreviewreason{not compiled with LuaLaTeX}%
+  \fi
+  \ifx\dithesis@previewreasons\@empty\else
+    \dithesis@previewmode
+  \fi
 }
 
-%% ---------------------------------------------------------------------------
-%% A. No heading templates.
-%% DROP WHEN: the template requires a kernel with heading templates. Then delete this section, point \dithesis@setupheadings at the
-%% template branch alone, and define \dithesis@tocanchor as empty.
-%% ---------------------------------------------------------------------------
-
-% A1. Headings with \@startsection and \@makechapterhead, the same layout as
-% \dithesis@headinginstances in dithesis.sty. \if@nobreak is still true when a
-% heading directly follows another, which is how the before-skip drops to 1
-% empty row there. A negative before-skip suppresses the indent of the
-% following paragraph.
-\newcommand*\dithesis@beforeheading{\if@nobreak-\baselineskip\else-2\baselineskip\fi}
-\newcommand*\dithesis@legacyheadings{%
-  \def\@makechapterhead##1{%
-    {\parindent\z@\normalfont\bfseries\fontsize{14}{17}\selectfont\centering
-     \ifnum\c@secnumdepth>\m@ne\chapnumformat\hspace{1em}\fi
-     \MakeUppercase{##1}\par}%
-    \vskip\baselineskip}%
-  \def\@makeschapterhead##1{%
-    {\parindent\z@\normalfont\bfseries\fontsize{14}{17}\selectfont\centering
-     \MakeUppercase{##1}\par}%
-    \vskip\baselineskip}%
-  \renewcommand\section{\@startsection{section}{1}{\z@}%
-    {\dithesis@beforeheading}{\baselineskip}%
-    {\normalfont\bfseries\fontsize{12}{15}\selectfont\centering}}%
-  \renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
-    {\dithesis@beforeheading}{\baselineskip}%
-    {\normalfont\bfseries\itshape\centering}}%
-  \renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}%
-    {\dithesis@beforeheading}{\baselineskip}%
-    {\normalfont\itshape\centering}}%
-  % Heading numbers are "1.1." followed by 1em, like the chapter number.
-  \def\@seccntformat##1{\csname the##1\endcsname\sectionnamedot\hspace{1em}}%
+% Wraps within the page width, so long reason lists stay on the page.
+\newcommand*\dithesis@previewstamp[1]{%
+  \makebox[\paperwidth][c]{\parbox[#1]{\dimexpr\paperwidth-3cm\relax}{%
+    \centering\normalfont\sffamily\bfseries\footnotesize\color{red}%
+    PREVIEW ONLY, NOT FOR SUBMISSION\\
+    \mdseries\dithesis@previewreasons. Use LuaLaTeX on TeX Live 2026.}}%
+}
+\newcommand*\dithesis@previewmode{%
+  \PackageWarningNoLine{dithesis}{%
+    PREVIEW: \dithesis@previewreasons.\MessageBreak
+    Every page is stamped as a preview. For the PDF you\MessageBreak
+    submit, on Overleaf select Menu > Settings >\MessageBreak
+    Compiler > LuaLaTeX and TeX Live version > 2026.\MessageBreak
+    Elsewhere, use lualatex with an updated TeX Live\MessageBreak
+    (tlmgr update --all)}%
+  \AddToHook{shipout/background}{%
+    \put(0pt,-0.8cm){\dithesis@previewstamp{t}}%
+    \put(0pt,-\dimexpr\paperheight-0.8cm\relax){\dithesis@previewstamp{b}}}%
+  % Without heading templates the TOC title sets no anchor of its own, so
+  % the TOC's own entry would pick up whatever anchor came last.
+  \dithesis@IfTemplateHeadingsTF{}{\gdef\dithesis@tocanchor{\phantomsection}}%
 }
 
-% A2. The TOC title sets no anchor of its own here, so the TOC's own entry
-% (\frontmattertocentry after \tableofcontents) would pick up whatever anchor
-% came last, such as a footnote. Called by \contents before \tableofcontents;
-% with heading templates the title's anchor replaces this one.
-\newcommand*\dithesis@tocanchor{\phantomsection}
+% Called by \contents before \tableofcontents. Empty with heading templates,
+% where the TOC title sets its own anchor; preview mode may set it.
+\newcommand*\dithesis@tocanchor{}
 
 %% ---------------------------------------------------------------------------
 %% B. Gaps in current packages. Each item has its own DROP WHEN.
