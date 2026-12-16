@@ -351,10 +351,10 @@
     , contents-extra       = \addtocontents{lof}{\protect\addvspace{10\p@}}%
                              \addtocontents{lot}{\protect\addvspace{10\p@}}%
   }%
-  \DeclareInstance{headformat}{chapter}{hang}{%
-    , number-title-sep = 1em
-    , title-format     = \MakeUppercase{##1}
-  }%
+  % Chapter number, 1em, uppercase title. The keys for this moved between
+  % the 2026-06 and 2026-11 kernels; see C1 in dithesis-compat.sty.
+  \dithesis@chapterheadformat
+
   % Section: 12pt bold, centered. 2 empty rows before and 1 after.
   \DeclareInstance{heading}{section}{display}{%
     , name                = section

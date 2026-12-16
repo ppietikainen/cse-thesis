@@ -142,3 +142,32 @@
 \AddToHook{env/algorithm/begin}{\SuspendTagging{algorithm2e}}
 \AddToHook{env/algorithm/end}{\ResumeTagging{algorithm2e}}
 
+%% ---------------------------------------------------------------------------
+%% C. Kernel interface changes after 2026-06.
+%% ---------------------------------------------------------------------------
+
+% C1. latex-lab's heading templates changed in the 2026-11 kernel (latex-lab
+% heading code 0.9y, 2026-10-27): the headformat templates lost
+% number-title-sep and title-format. The gap is now separator-b, whose
+% default for hang is \hspace{1em} (our value), and title-format moved to
+% the heading template. The old interfaces stay available as *-v1, which
+% is how the new kernel is recognised.
+% Known difference: with the 2026-11 kernel, headings at the top of a page
+% (chapters, front matter) and everything below them sit 5pt lower, so some
+% pages break differently. The template now adds \topskip around
+% after-penalty-vspace; simply setting it to \topskip made more pages
+% differ, not fewer. Left as is: a few points are not worth the extra code.
+% DROP WHEN: the template requires the 2026-11 kernel. Then keep only the
+% first branch.
+\newcommand\dithesis@IfNewHeadformatTF[2]{%
+  \ifcsname template code > headformat/hang-v1\endcsname #1\else #2\fi
+}
+\newcommand*\dithesis@chapterheadformat{%
+  \dithesis@IfNewHeadformatTF
+    {\DeclareInstance{headformat}{chapter}{hang}{}%
+     \EditInstance{heading}{chapter}{title-format = \MakeUppercase{##1}\par}}%
+    {\DeclareInstance{headformat}{chapter}{hang}{%
+       , number-title-sep = 1em
+       , title-format     = \MakeUppercase{##1}
+     }}%
+}

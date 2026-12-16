@@ -5,7 +5,15 @@ programmes at the ITEE faculty of the University of Oulu.
 
 It has been used by various people since the late 1990's, and has slowly improved over time.
 
-The template produces a **PDF/A-4f** and **PDF/UA-2** compliant PDF file, which can be uploaded directly to the successor of Laturi.
+The template produces a tagged **PDF/A-4** and **PDF/UA-2** compliant PDF
+file with no attached files. It can be uploaded directly to Laturi's
+successor, and it also goes through Laturi's PDF/A-1b converter, which keeps
+the tags (the converter refuses PDFs with attached files).
+
+Compile with **LuaLaTeX** and the **2026-06 LaTeX kernel** or newer (on
+Overleaf: Compiler LuaLaTeX, TeX Live version 2026). Other setups, such as
+pdfLaTeX in an in-browser previewer or TeX Live 2025, still compile, but every
+page is stamped PREVIEW ONLY, NOT FOR SUBMISSION.
 
 Transparency in images is supported and does not need to be removed.
 
@@ -64,6 +72,18 @@ Contributors to the template include:
    * This file.
 
 ### LoC
+ * 2026-12-16 Pekka Pietikäinen
+   * Output PDF/A-4 (was A-4f) + PDF/UA-2 with no attached files
+     (attach-css=false, MathML in the tags), so the same PDF also goes
+     through Laturi's PDF/A-1b converter with its tags
+   * Math via unicode-math and TeX Gyre Termes Math: with newtxmath, screen
+     readers got control characters for upright Greek (e.g. Phi, Delta)
+   * LuaLaTeX and the 2026-06 kernel are the supported setup; anything else
+     builds a stamped preview. The pre-2026-06 heading code is removed
+   * CI: devel pinned to a TL2026 snapshot with the 2026-06 kernel; checks
+     for attached files and broken symbol text; early-warning workflow on
+     the latest TeX Live
+
  * 2026-06-24 Pekka Pietikäinen
    * PDF/A-4f + PDF/UA-2 output via pdfmanagement/tagpdf, replacing pdfx
      * \DocumentMetadata enables full tagged PDF (tagging=on, mathml-SE)
